@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>1s Market Replay · historical, not a signal</title>
+<style>
+:root{--bg:#0b0d0e;--panel:#101314;--line:#1d2326;--txt:#eef2f4;--grey:#8d98a0;--dim:#5f6a70;--mint:#30d18e;--pink:#ff6284;--lime:#8cf26c;--amber:#ffc45a;--blue:#82bfff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Roboto,Inter,system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:#0e1112}
+.bar label{font-size:12px;color:var(--grey);display:flex;flex-direction:column;gap:3px}
+select,input,button{background:#161a1c;color:var(--txt);border:1px solid #2a3236;border-radius:8px;padding:6px 9px;font:inherit;font-size:14px}
+input[type=number]{width:84px} input[type=datetime-local]{width:210px}
+button{cursor:pointer} button:hover{border-color:#44525a}
+button.on{background:#1d3a2c;border-color:var(--mint);color:var(--mint)}
+button.on.short{background:#40202b;border-color:var(--pink);color:var(--pink)}
+button.primary{background:#1d3a2c;border-color:var(--mint)}
+.seg{display:flex;gap:4px}
+.banner{margin-left:auto;color:var(--amber);font-size:12px;font-weight:700;letter-spacing:.04em;text-align:right}
+main{flex:1;display:grid;grid-template-columns:1fr 360px;grid-template-rows:1fr auto;grid-template-areas:"stage side" "trans side";min-height:0}
+#stage{grid-area:stage}.transport{grid-area:trans}aside{grid-area:side}
+#stage{position:relative;min-height:0;background:
+ radial-gradient(circle at 1px 1px,rgba(190,205,210,.13) 1.2px,transparent 1.6px) 0 0/22px 22px,
+ linear-gradient(180deg,#0f1213,#08090a)}
+canvas{width:100%;height:100%;display:block;cursor:crosshair}
+canvas.place{cursor:copy}
+aside{border-left:1px solid var(--line);overflow:auto;padding:14px;background:var(--panel);font-size:13px}
+aside h3{margin:0 0 8px;font-size:12px;letter-spacing:.06em;color:var(--amber)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #171c1e}
+.row span:first-child{color:var(--grey)} .row span:last-child{text-align:right;font-weight:600}
+.pink{color:var(--pink)} .mint{color:var(--mint)} .dim{color:var(--dim);font-weight:400!important;font-size:12px}
+.entry{padding:8px;border:1px solid #232b2e;border-radius:8px;margin:6px 0;line-height:1.45}
+.entry.liq{border-color:#5a2433;background:#1c1015}.entry.ok{border-color:#1f4a38;background:#0f1a15}
+.entry button{float:right;padding:1px 7px;font-size:12px}
+.transport{display:flex;gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:#0e1112}
+#scrub{flex:1;accent-color:var(--lime)}
+#clock{font-variant-numeric:tabular-nums;color:var(--grey);min-width:230px;text-align:right;font-size:13px}
+#msg{color:var(--amber);font-size:13px;padding:0 16px 8px;min-height:20px}
+#err{color:var(--pink)}
+.small{font-size:11px;color:var(--dim);margin-top:10px;line-height:1.5}
+
+/* ---- phone portrait ---- */
+html,body{height:100%;overscroll-behavior:none}
+button,select,input{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+canvas{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+#ctlToggle{display:none}
+#stage{touch-action:manipulation}
+@media (max-width:900px){
+  html,body{height:auto;min-height:100%}
+  body{display:block}
+  .bar{padding:8px 10px;gap:8px 10px}
+  .bar label{font-size:11px}
+  select,input,button{min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px}
+  input[type=number]{width:92px} input[type=datetime-local]{width:auto;max-width:100%;flex:1}
+  #src{max-width:calc(100vw - 20px)}
+  .seg{flex-wrap:wrap;gap:6px}
+  .banner{margin-left:0;text-align:left;flex-basis:100%;font-size:11px}
+  .bar.entry{align-items:center}
+  .bar.entry .hint{display:none}
+  .bar.entry .lead{flex-basis:100%;font-size:12px}
+  #msg{padding:4px 10px;font-size:12px;min-height:0}
+  main{display:flex;flex-direction:column}
+  #stage{width:100%;height:min(58vh,540px);min-height:320px}
+  #ctlToggle{display:block;width:calc(100% - 20px);margin:6px 10px 0;min-height:40px;font-size:14px;color:var(--grey)}
+  body.collapsed #topbars{display:none}
+  aside{border-left:0;border-top:1px solid var(--line);overflow:visible;font-size:14px}
+  .transport{flex-wrap:wrap;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  #play{min-width:96px}
+  #spd{flex:1;flex-wrap:nowrap}
+  #spd button{flex:1 1 0;min-width:0;padding:8px 2px;font-size:14px}
+  #scrub{flex-basis:100%;order:3;height:36px}
+  #clock{order:4;min-width:0;width:100%;text-align:left;font-size:12px}
+  .entry button{min-height:36px;padding:4px 10px}
+}
+</style></head>
+<body>
+<div id="topbars">
+<div class="bar">
+  <label>Symbol<select id="sym"></select></label>
+  <label>Lookback<div class="seg" id="lb">
+    <button data-m="5">5m</button><button data-m="15" class="on">15m</button><button data-m="30">30m</button><button data-m="60">60m</button><button data-m="custom">Custom</button></div></label>
+  <label id="customBox" style="display:none">Start (your local time)<span style="display:flex;gap:6px">
+    <input type="datetime-local" id="cstart" step="1"><select id="clen"><option>5</option><option selected>15</option><option>30</option><option>60</option><option>120</option></select></span></label>
+  <label>Source<select id="src"></select></label>
+  <label>Leverage<input type="number" id="lev" value="1000" min="2" step="50"></label>
+  <label>Liq frac<input type="number" id="lf" value="0.94" min="0.5" max="1" step="0.01" title="liq distance = frac / leverage (0.94 calibrated from a Jupiter 1000x sample)"></label>
+  <label>Collateral $<input type="number" id="coll" value="5.4" min="0.1" step="0.1"></label>
+  <label>&nbsp;<span><input type="checkbox" id="bands" checked> ±liq bands</span></label>
+  <label>&nbsp;<button class="primary" id="load">Load / refresh</button></label>
+  <div class="banner">HISTORICAL REPLAY · NOT A SIGNAL<br><span style="color:var(--dim);font-weight:400">Prices are exchange data (Binance/Coinbase) and can differ from Jupiter's oracle by a few dollars</span></div>
+</div>
+</div>
+<div class="bar entry" style="padding-top:6px;padding-bottom:6px">
+  <span class="lead" style="color:var(--grey);font-size:13px">Tap the chart to drop a hypothetical entry:</span>
+  <div class="seg"><button id="mLong">Long</button><button id="mShort" class="short">Short</button><button id="mOff">Off</button></div>
+  <span class="hint" style="color:var(--dim);font-size:12px">(entry at the clicked second's close; must be at or before the playhead — scrub forward first)</span>
+  <button id="clear">Clear entries</button>
+</div>
+<button id="ctlToggle" type="button">Controls ▾</button>
+<div id="msg"></div>
+<main>
+  <div id="stage"><canvas id="cv"></canvas></div>
+<div class="transport">
+  <button id="play">▶ Play</button>
+  <div class="seg" id="spd"></div>
+  <input type="range" id="scrub" min="0" max="1" step="0.1" value="0">
+  <div id="clock"></div>
+</div>
+  <aside>
+    <h3>HISTORICAL REPLAY · NOT A SIGNAL</h3>
+    <div id="stats"></div>
+    <h3 style="margin-top:18px">HYPOTHETICAL ENTRIES</h3>
+    <div id="entries" style="color:var(--grey)">None yet. Choose Long or Short above, then click the chart.</div>
+    <div class="small" id="srcinfo"></div>
+  </aside>
+</main>
+<script src="sim.js"></script>
+<script src="data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const GREEN=[140,242,108], PINK=[255,98,132], MINT='#30d18e', PINKC='#ff6284';
+const SPEEDS=[1,10,30,60,120,300];
+const seriesCache=new Map();
+let D=null, T=0, playing=false, speed=60, entries=[], place=null, yS=0, hoverX=null, lookback='15', lastTs=0;
+const cv=$('cv'), ctx=cv.getContext('2d');
+const fmtP=(p,d)=>'$'+p.toLocaleString('en-US',{minimumFractionDigits:d??(p>=10?3:4),maximumFractionDigits:d??(p>=10?3:4)});
+const sgnS=(v,d,pre='')=>(v>=0?'+':'-')+pre+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const held=s=>{s=Math.floor(s);return s>=3600?`${Math.floor(s/3600)}h ${String(Math.floor(s%3600/60)).padStart(2,'0')}m ${String(s%60).padStart(2,'0')}s`:s>=60?`${Math.floor(s/60)}m ${String(s%60).padStart(2,'0')}s`:`${s}s`};
+const tzName=new Intl.DateTimeFormat([], {timeZoneName:'short'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName').value;
+const clock=(sec)=>new Date(sec*1000).toLocaleTimeString([], {hour12:false})+' '+tzName;
+const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t), sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const rgb=c=>`rgb(${c.map(Math.round).join(',')})`;
+const dist=()=>D.liq_frac/D.lev;
+const priceAt=t=>{const n=D.n;t=Math.max(0,Math.min(n-1,t));const i=Math.floor(t),f=t-i;return i>=n-1?D.c[n-1]:D.c[i]+(D.c[i+1]-D.c[i])*f};
+
+// ---------- setup
+async function init(){
+  $('sym').innerHTML=Data.SYMBOLS.map(s=>`<option>${s}</option>`).join('');
+  $('src').innerHTML=Data.SOURCES.map(s=>`<option value="${s.id}">${s.label}</option>`).join('');
+  $('lf').value=Data.DEFAULT_LIQ_FRAC;
+  $('spd').innerHTML=SPEEDS.map(s=>`<button data-s="${s}" class="${s===speed?'on':''}">${s}×</button>`).join('');
+  const now=new Date(Date.now()-30*60000); now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
+  $('cstart').value=now.toISOString().slice(0,19);
+  load();
+}
+$('lb').onclick=e=>{const b=e.target.closest('button');if(!b)return;lookback=b.dataset.m;[...$('lb').children].forEach(x=>x.classList.toggle('on',x===b));$('customBox').style.display=lookback==='custom'?'':'none';if(lookback!=='custom')load()};
+$('spd').onclick=e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;[...$('spd').children].forEach(x=>x.classList.toggle('on',x===b))};
+$('load').onclick=()=>load(); $('sym').onchange=()=>load(); $('src').onchange=()=>load();
+['lev','lf'].forEach(i=>$(i).onchange=()=>load(true)); $('coll').oninput=()=>renderEntries();
+$('bands').onchange=()=>{};
+const setMode=m=>{place=m;$('mLong').classList.toggle('on',m==='long');$('mShort').classList.toggle('on',m==='short');cv.classList.toggle('place',!!m)};
+$('mLong').onclick=()=>setMode('long');$('mShort').onclick=()=>setMode('short');$('mOff').onclick=()=>setMode(null);
+$('clear').onclick=()=>{entries=[];renderEntries()};
+$('play').onclick=()=>{ if(!D)return; if(T>=D.n-1) T=0; playing=!playing; syncPlay() };
+const syncPlay=()=>$('play').textContent=playing?'⏸ Pause':'▶ Play';
+$('scrub').oninput=e=>{T=+e.target.value;playing=false;syncPlay()};
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.code==='ArrowRight'){T=Math.min(D.n-1,T+5)}if(e.code==='ArrowLeft'){T=Math.max(0,T-5)}});
+
+async function load(keep){
+  $('msg').innerHTML='Loading real 1s data…';
+  const lev=+$('lev').value, lf=+$('lf').value, sym=$('sym').value, src=$('src').value;
+  const minutes=lookback==='custom'?+$('clen').value:+lookback;
+  try{
+    if(!(minutes>=1&&minutes<=Data.MAX_MIN)) throw new Error(`lookback must be 1..${Data.MAX_MIN} minutes`);
+    const now=Math.floor(Date.now()/1000)-3;
+    let start;
+    if(lookback==='custom'){const t=new Date($('cstart').value).getTime()/1000; if(!isFinite(t)) throw new Error('pick a custom start time'); start=Math.floor(t);} else start=now-Math.round(minutes*60);
+    const end=Math.min(start+Math.round(minutes*60),now);
+    if(end-start<30) throw new Error('window too short (start is in the future?)');
+    const key=[sym,start,end,src].join('|');
+    let j=seriesCache.get(key);
+    if(!j){j=await Data.getSeries(sym,start,end,src);seriesCache.set(key,j);if(seriesCache.size>8)seriesCache.delete(seriesCache.keys().next().value)}
+    j=Object.assign({},j,{lev,liq_frac:lf,stats:Data.computeStats(j,lev,lf)});
+    const prevKey=D&&D.symbol+D.t0;
+    D=j; if(!(keep&&prevKey===D.symbol+D.t0)){T=0;playing=false;entries=[];syncPlay()}
+    else entries=entries.map(e=>({...e}));
+    $('scrub').max=D.n-1; yS=1.3*dist();
+    $('msg').innerHTML=`Loaded ${D.n}s of ${D.pair} from <b>${D.label}</b> · ${clock(D.t0)} → ${clock(D.t0+D.n)} (${new Date(D.t0*1000).toLocaleDateString()}) · gap-filled seconds: ${D.gaps}`;
+    renderStats(); renderEntries();
+  }catch(e){$('msg').innerHTML=`<span id="err">Error: ${e.message}</span>`}
+}
+
+// ---------- stats / entries panels
+function renderStats(){
+  const s=D.stats, m=s.moves, L=D.lev.toLocaleString()+'×';
+  const row=(a,b,c='')=>`<div class="row"><span>${a}</span><span class="${c}">${b}</span></div>`;
+  $('stats').innerHTML=
+   row('Window',`${held(D.n)} · ${D.pair}`)+
+   row('Range',`${s.range_pct.toFixed(3)}% (${s.range_x_liq.toFixed(1)}× liq dist)`)+
+   row('Realized vol',`${s.vol_1s_pct.toFixed(4)}%/1s · ${s.vol_per_min_pct.toFixed(3)}%/min`)+
+   row('Max move 1s',`${m[1].pct.toFixed(3)}% (${m[1].x_liq.toFixed(2)}× liq)`)+
+   row('Max move 10s',`${m[10].pct.toFixed(3)}% (${m[10].x_liq.toFixed(2)}× liq)`)+
+   row('Max move 60s',`${m[60].pct.toFixed(3)}% (${m[60].x_liq.toFixed(2)}× liq)`)+
+   row(`${L} liq distance`,`${s.liq_dist_pct.toFixed(3)}% = $${s.liq_dist_usd.toFixed(s.start_price>=100?2:3)}`)+
+   row(`${L} entries wicked out`,`long ${s.long_liq}/${s.entries_tested} · short ${s.short_liq}/${s.entries_tested}`,'pink')+
+   `<div class="row"><span class="dim">1 entry per ${s.entry_step}s, liquidated within ${s.horizon}s</span></div>`+
+   row('Net drift',`${s.drift_dir} ${sgnS(s.drift_pct,3)}% (${sgnS(s.drift_x_liq,1)}× liq)`,s.drift_dir==='UP'?'mint':s.drift_dir==='DOWN'?'pink':'')+
+   row('Trend vs chop',`efficiency ${s.efficiency.toFixed(2)} (0 chop · 1 trend)`);
+  $('srcinfo').innerHTML=`Source: ${D.label}. Seconds with no trades are forward-filled (flat). Liq = touch of the 1s high/low. Exchange prices (Binance/Coinbase) can differ from Jupiter's oracle by a few dollars, so treat results as approximate. Historical replay only — not a signal.`;
+}
+function addEntry(idx,side){
+  const r=Sim.simulateEntry(D,idx,side,D.lev,D.liq_frac); entries.push(r); renderEntries();
+}
+function renderEntries(){
+  if(!D)return; const coll=+$('coll').value||0;
+  if(!entries.length){$('entries').innerHTML='None yet. Choose Long or Short above, then click the chart.';return}
+  $('entries').innerHTML=entries.map((e,k)=>{
+    const t=clock(D.t0+e.idx), liq=e.liqIdx!==null;
+    const peakUsd=e.peak/100*coll;
+    return `<div class="entry ${liq?'liq':'ok'}"><button onclick="entries.splice(${k},1);renderEntries()">✕</button>
+      <b>#${k+1} ${e.side.toUpperCase()}</b> @ ${fmtP(e.entry)} · ${t}<br>
+      ${liq?`<span class="pink"><b>LIQUIDATED</b> after ${held(e.liqIdx-e.idx)}</span> at ${clock(D.t0+e.liqIdx)} (liq ${fmtP(e.liq)})`
+            :`<span class="mint"><b>Survived</b> to end of window</span> (liq ${fmtP(e.liq)} not touched); end PnL ${sgnS(e.fin,1)}%`}<br>
+      Peak PnL before ${liq?'liq':'end'}: <b>${sgnS(e.peak,1)}%</b> (${sgnS(peakUsd,2,'$')} on $${coll}) at +${held(e.peakIdx-e.idx)}</div>`}).join('');
+}
+
+// ---------- canvas
+function fit(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(fit).observe(cv);
+// Tap/click on the chart: pointer events cover mouse + touch. A touch that moves (page scroll / swipe) is ignored.
+let hoverY=0, geo={}, ptr=null;
+cv.addEventListener('pointerdown',e=>{ptr={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),type:e.pointerType}});
+cv.addEventListener('pointercancel',()=>ptr=null);
+cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();if(e.pointerType!=='touch'){hoverX=e.clientX-r.left;hoverY=e.clientY-r.top}});
+cv.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hoverX=null});
+cv.addEventListener('pointerup',e=>{
+  const st=ptr; ptr=null;
+  if(!st||st.id!==e.pointerId||!D)return;
+  const moved=Math.hypot(e.clientX-st.x,e.clientY-st.y);
+  if(moved>(st.type==='touch'?14:6)||performance.now()-st.t>900)return;   // was a scroll/drag
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left;
+  if(st.type==='touch'){hoverX=x}
+  if(!place)return;
+  const idx=Math.round((x-geo.x0)/(geo.x1-geo.x0)*geo.span);
+  if(idx<0||idx>=D.n-1){return}
+  if(idx>T){$('msg').innerHTML='<span id="err">Entry must be at or before the playhead — scrub/play forward first.</span>';return}
+  addEntry(idx,place);
+});
+function colAt(f){return lerp(PINK,GREEN,sm(0.5+f/0.3))}
+
+function draw(ts){
+  const dt=lastTs?Math.min(0.1,(ts-lastTs)/1000):0; lastTs=ts;
+  const w=cv.clientWidth,h=cv.clientHeight; ctx.clearRect(0,0,w,h);
+  if(D){
+    if(playing){T+=dt*speed;if(T>=D.n-1){T=D.n-1;playing=false;syncPlay()}}
+    $('scrub').value=T;
+    drawScene(w,h);
+    $('clock').textContent=`${clock(D.t0+T)} · +${held(T)} / ${held(D.n)} · ${speed}×`;
+  }
+  requestAnimationFrame(draw);
+}
+function drawScene(w,h){
+  const k=Math.max(.72,Math.min(1.25,w/1100)), d=dist(), ref=D.c[0], n=D.n, narrow=w<600;
+  const padX=40*k, hdr=Math.min(h*0.42,210*k), ftr=96*k;
+  const top=hdr+10, bot=h-ftr-10, mid=(top+bot)/2, half=(bot-top)/2-12;
+  const x0=padX, x1=w-padX; geo={x0,x1,span:n-1};
+  const i=Math.floor(T), f=T-i, p=priceAt(T);
+  // y scale: cumulative max deviation up to playhead, never below 1.3 liq distance
+  let mx=0; if(!D._cm){D._cm=new Float64Array(n);let m=0;for(let j=0;j<n;j++){m=Math.max(m,Math.abs(D.c[j]-ref)/ref);D._cm[j]=m}}
+  mx=Math.max(D._cm[Math.min(i,n-1)],Math.abs(p-ref)/ref);
+  for(const e of entries) if(e.idx<=T){ mx=Math.max(mx,Math.abs(e.entry-ref)/ref) }
+  const target=Math.max(1.3*d,mx*1.12); yS+=(target-yS)*(playing?0.12:0.3);
+  const Y=pr=>mid-(pr-ref)/ref/yS*half, X=t=>x0+t/(n-1)*(x1-x0);
+  const up=p>=ref, mood=up?GREEN:PINK;
+  // mood glow
+  const g=ctx.createRadialGradient(w*.72,h*.5,10,w*.72,h*.5,w*.5);
+  g.addColorStop(0,`rgba(${mood.map(Math.round)},0.10)`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  // header
+  ctx.textBaseline='alphabetic';
+  ctx.fillStyle='#f7931a';ctx.beginPath();ctx.arc(padX+22*k,52*k,20*k,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font=`800 ${24*k}px Roboto`;ctx.textAlign='center';ctx.fillText(D.symbol[0],padX+22*k,52*k+8*k);
+  ctx.textAlign='left';ctx.font=`600 ${38*k}px Roboto`;ctx.fillStyle='#eef2f4';
+  const ttl=`${D.symbol} ${D.lev.toLocaleString()}× `;ctx.fillText(ttl,padX+56*k,64*k);
+  ctx.fillStyle='#82bfff';ctx.fillText('REPLAY',padX+56*k+ctx.measureText(ttl).width,64*k);
+  const chg=p-ref; ctx.fillStyle=up?MINT:PINKC;ctx.font=`700 ${Math.min(130*k,hdr*0.55)}px Roboto`;
+  ctx.fillText(sgnS(chg,ref>=100?2:3,'$'),padX,hdr*0.8);
+  ctx.font=`600 ${34*k}px Roboto`;ctx.globalAlpha=.88;ctx.fillText(sgnS(chg/ref*100,3)+'%  vs start',padX+4,hdr*0.8+36*k);ctx.globalAlpha=1;
+  ctx.textAlign='right';ctx.fillStyle='#8cf26c';ctx.font=`700 ${(narrow?24:30)*k}px Roboto`;if(!narrow)ctx.fillText('replay',w-padX,50*k);
+  if(!narrow){ctx.fillStyle='#8d98a0';ctx.font=`500 ${14*k}px Roboto`;ctx.fillText(`${D.pair} · ${D.label.split(' (')[0]}`,w-padX,76*k);}
+  if(!narrow){ctx.fillStyle='#5f6a70';ctx.font=`500 ${13*k}px Roboto`;ctx.fillText('historical data · not a signal',w-padX,96*k);}
+  // reference + bands
+  ctx.setLineDash([2,10]);ctx.strokeStyle='rgba(200,208,214,.45)';ctx.lineWidth=2;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x0,mid);ctx.lineTo(x1,mid);ctx.stroke();
+  if($('bands').checked){
+    ctx.setLineDash([12,9]);ctx.strokeStyle='rgba(255,110,140,.6)';ctx.lineWidth=1.5;
+    for(const sg of [1,-1]){const y=Y(ref*(1+sg*d));ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();
+      ctx.setLineDash([]);ctx.fillStyle='rgba(255,140,165,.9)';ctx.font=`500 ${12*k}px Roboto`;ctx.textAlign='right';
+      ctx.fillText(narrow?`${sg>0?'shorts':'longs'} liq ${sg>0?'+':'-'}${(d*100).toFixed(3)}%`:
+        `${D.lev.toLocaleString()}× ${sg>0?'shorts':'longs'} liq ${sg>0?'+':'-'}${(d*100).toFixed(3)}% (${sg>0?'+':'-'}$${(ref*d).toFixed(ref>=100?2:3)})`,x1,y+(sg>0?-6:16*k));ctx.setLineDash([12,9])}
+  }
+  ctx.setLineDash([]);
+  // path points up to playhead
+  const pts=[];for(let j=0;j<=i&&j<n;j++)pts.push([X(j),Y(D.c[j]),(D.c[j]-ref)/ref/d]);
+  if(f>0&&i<n-1)pts.push([X(T),Y(p),(p-ref)/ref/d]);
+  if(pts.length>1){
+    // fill
+    for(const sg of [-1,1]){ctx.save();ctx.beginPath();if(sg<0)ctx.rect(0,0,w,mid);else ctx.rect(0,mid,w,h);ctx.clip();
+      const gr=ctx.createLinearGradient(0,mid,0,sg<0?top:bot);const c=sg<0?GREEN:PINK;
+      gr.addColorStop(0,`rgba(${c},0.26)`);gr.addColorStop(1,`rgba(${c},0.03)`);ctx.fillStyle=gr;
+      ctx.beginPath();ctx.moveTo(pts[0][0],mid);for(const q of pts)ctx.lineTo(q[0],q[1]);ctx.lineTo(pts[pts.length-1][0],mid);ctx.closePath();ctx.fill();ctx.restore()}
+    // colored runs with glow
+    const bk=pts.map(q=>Math.round(sm(0.5+q[2]/0.3)*7));
+    for(const pass of [0,1]){
+      let s=0;
+      for(let j=1;j<=pts.length;j++){
+        if(j===pts.length||bk[j]!==bk[s]){
+          const col=lerp(PINK,GREEN,bk[s]/7);ctx.beginPath();ctx.moveTo(pts[s][0],pts[s][1]);
+          for(let m=s+1;m<=Math.min(j,pts.length-1);m++)ctx.lineTo(pts[m][0],pts[m][1]);
+          ctx.strokeStyle=rgb(col);ctx.lineJoin='round';
+          if(pass===0){ctx.shadowColor=rgb(col);ctx.shadowBlur=18;ctx.lineWidth=4*k;ctx.globalAlpha=.8}else{ctx.shadowBlur=0;ctx.lineWidth=2.4*k;ctx.globalAlpha=1}
+          ctx.stroke();s=j}
+      }
+    }
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+    // head dot
+    const hq=pts[pts.length-1],hc=rgb(colAt(hq[2]));
+    ctx.fillStyle=hc;ctx.globalAlpha=.25;ctx.beginPath();ctx.arc(hq[0],hq[1],16*k,0,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.shadowColor=hc;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(hq[0],hq[1],6.5*k,0,7);ctx.fill();ctx.shadowBlur=0;
+  }
+  ctx.fillStyle='rgba(200,208,214,.85)';ctx.beginPath();ctx.arc(X(0),Y(ref),5*k,0,7);ctx.fill();
+  // hypothetical entries
+  entries.forEach((e,idx)=>{
+    if(e.idx>T)return; const ex=X(e.idx),ey=Y(e.entry),endI=e.liqIdx!==null?e.liqIdx:n-1,col=e.side==='long'?MINT:PINKC;
+    const stop=Math.min(T,endI);
+    ctx.setLineDash([6,6]);ctx.strokeStyle='rgba(255,110,140,.55)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(ex,Y(e.liq));ctx.lineTo(X(stop),Y(e.liq));ctx.stroke();
+    ctx.strokeStyle=col;ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(X(stop),ey);ctx.stroke();ctx.globalAlpha=1;ctx.setLineDash([]);
+    badge(ex,ey,13*k,col,e.side==='long'?'B':'S',k);
+    ctx.fillStyle='#8d98a0';ctx.font=`500 ${11*k}px Roboto`;ctx.textAlign='left';ctx.fillText('#'+(idx+1),ex+16*k,ey-12*k);
+    if(e.liqIdx!==null&&T>=e.liqIdx){badge(X(e.liqIdx),Y(e.liq),13*k,PINKC,'L',k);
+      ctx.fillStyle=PINKC;ctx.font=`700 ${12*k}px Roboto`;ctx.textAlign='center';ctx.fillText('LIQUIDATED',X(e.liqIdx),Y(e.liq)+(e.side==='long'?36*k:-26*k))}
+  });
+  // hover crosshair
+  if(hoverX!==null&&hoverX>=x0&&hoverX<=x1){
+    const hi=Math.round((hoverX-x0)/(x1-x0)*(n-1)); if(hi<=T){
+      ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(hi),top-10);ctx.lineTo(X(hi),bot+10);ctx.stroke();
+      const hp=D.c[hi], txt=`${clock(D.t0+hi)}  ${fmtP(hp)}  ${sgnS((hp-ref)/ref*100,3)}%  H ${fmtP(D.h[hi])} L ${fmtP(D.l[hi])}`;
+      ctx.font=`500 ${12*k}px Roboto`;const tw=ctx.measureText(txt).width+16;let tx=Math.min(Math.max(X(hi)-tw/2,4),w-tw-4);
+      const ty=narrow?top+4:top-34*k;
+      ctx.fillStyle='rgba(8,10,11,.88)';ctx.strokeStyle='#2a3236';ctx.beginPath();ctx.roundRect(tx,ty,tw,22*k,6);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#dfe6ea';ctx.textAlign='left';ctx.fillText(txt,tx+8,ty+16*k)}
+  }
+  // bottom columns
+  const lab=['Start','Mark','Elapsed','Liq dist'],val=[fmtP(ref),fmtP(p),held(T),'±$'+(ref*d).toFixed(ref>=100?2:3)];
+  ctx.textAlign='left';
+  if(!narrow){
+    const cols=[padX,padX+(w-2*padX)*.29,padX+(w-2*padX)*.58,padX+(w-2*padX)*.8];
+    cols.forEach((cx,j)=>{ctx.fillStyle='#8d98a0';ctx.font=`500 ${16*k}px Roboto`;ctx.fillText(lab[j],cx,h-58*k);
+      ctx.fillStyle='#eef2f4';ctx.font=`600 ${30*k}px Roboto`;ctx.fillText(val[j],cx,h-24*k)});
+  }else{ // phone: four equal columns, font shrinks to fit the widest value
+    const cw=(w-2*padX)/4; let fs=22*k;
+    for(;;){ctx.font=`600 ${fs}px Roboto`; if(Math.max(...val.map(v=>ctx.measureText(v).width))<=cw-8||fs<9)break; fs-=0.5}
+    lab.forEach((lb,j)=>{const cx=padX+j*cw;ctx.fillStyle='#8d98a0';ctx.font=`500 ${12*k}px Roboto`;ctx.fillText(lb,cx,h-46*k);
+      ctx.fillStyle='#eef2f4';ctx.font=`600 ${fs}px Roboto`;ctx.fillText(val[j],cx,h-20*k)});
+  }
+}
+function badge(x,y,r,col,ch,k){ctx.fillStyle=col+'44';ctx.beginPath();ctx.arc(x,y,r+5,0,7);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font=`800 ${r*1.1}px Roboto`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ch,x,y+1);ctx.textBaseline='alphabetic'}
+if(matchMedia('(max-width:900px)').matches){document.body.classList.add('collapsed');$('ctlToggle').textContent='Controls ▸'}
+$('ctlToggle').onclick=()=>{const c=document.body.classList.toggle('collapsed');$('ctlToggle').textContent=c?'Controls ▸':'Controls ▾';setTimeout(fit,50)};
+init(); requestAnimationFrame(draw);
+</script></body></html>
